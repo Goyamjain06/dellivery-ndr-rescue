@@ -17,7 +17,7 @@ Zero double bookings, zero messages after STOP, zero promises, and zero LLM call
 
 |                            |                                                                                                           |
 | -------------------------- | --------------------------------------------------------------------------------------------------------- |
-| Ops console                | `https://<your-deployment>/`                                                                              |
+| Ops console                | https://dellivery-ndr-rescue-z70z.onrender.com/                                                           |
 | Simulate a failed delivery | Console → **Simulate a failed delivery**. A customer chat opens in a new tab; reply there as the customer |
 | Health                     | `GET /healthz`                                                                                            |
 
