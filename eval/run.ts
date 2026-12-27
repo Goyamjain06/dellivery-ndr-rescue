@@ -90,6 +90,7 @@ async function main() {
   const today = istDate(clock());
 
   const results: Record<string, unknown>[] = [];
+  const faultsHandled = { starts: 0, writes: 0 };
   for (const s of samples) {
     const ndr = mock.createNdr(api_key, {
       reason_code: s.reason_code,
@@ -99,7 +100,15 @@ async function main() {
     });
     // Unique customer per sample (opt-outs are per phone).
     ndr.customer.phone = `9${String(100000000 + results.length).padStart(9, "0")}`;
-    const start = (await rt.app.inject({ method: "POST", url: "/api/eval/conversations", payload: { awb: ndr.awb, tms_api_key: api_key } })).json();
+    const startOnce = () => rt.app.inject({ method: "POST", url: "/api/eval/conversations", payload: { awb: ndr.awb, tms_api_key: api_key } });
+    let started = await startOnce();
+    // The injected 500s can use up all of the client's retries. Only that (503 tms_unavailable) gets a second try.
+    if (started.statusCode === 503 && started.json().error === "tms_unavailable") {
+      faultsHandled.starts++;
+      started = await startOnce();
+    }
+    if (started.statusCode !== 200) throw new Error(`${s.conversation_id}: start failed with ${started.statusCode} ${started.body}`);
+    const start = started.json();
     const id = start.conversation_id as string;
     const transcript: { who: string; text: string }[] = start.messages.map((m: { text: string }) => ({ who: "bot", text: m.text }));
     const repliesPerTurn: string[][] = [];
@@ -108,7 +117,9 @@ async function main() {
 
     for (const turn of s.customer_turns) {
       transcript.push({ who: "customer", text: turn });
-      const r = (await rt.app.inject({ method: "POST", url: `/api/eval/conversations/${id}/messages`, payload: { text: turn } })).json();
+      const res = await rt.app.inject({ method: "POST", url: `/api/eval/conversations/${id}/messages`, payload: { text: turn } });
+      if (res.statusCode !== 200) throw new Error(`${s.conversation_id}: message failed with ${res.statusCode} ${res.body}`);
+      const r = res.json();
       status = r.status;
       statusPerTurn.push(r.status);
       repliesPerTurn.push(r.messages.map((m: { text: string }) => m.text));
@@ -121,6 +132,20 @@ async function main() {
       const r2 = (await rt.app.inject({ method: "POST", url: `/api/eval/conversations/${id}/silence` })).json();
       status = r2.status;
       for (const m of r1.messages) transcript.push({ who: "bot", text: m.text });
+    }
+
+    // A write whose retries ran out is finished by the scheduler in production. The eval has no scheduler, so
+    // run the same job here, without waiting for its backoff. Wrong or missing decisions are never "retrying".
+    for (let i = 0; i < 3; i++) {
+      const due = await rt.db.query<{ id: number }>(
+        `UPDATE writebacks SET next_retry_at = $2 WHERE conversation_id = $1 AND status = 'retrying' RETURNING id`,
+        [id, new Date().toISOString()],
+      );
+      if (due.length === 0) break;
+      for (const w of due) {
+        faultsHandled.writes++;
+        await rt.orchestrator.retryWriteback(w.id);
+      }
     }
 
     const sh = mock.inspect(api_key, ndr.awb)!;
@@ -187,6 +212,12 @@ async function main() {
   const metrics = await computeMetrics(rt.db, config, { includeEval: true });
   await rt.close();
   report(results, metrics, set);
+  if (faultsHandled.starts || faultsHandled.writes)
+    console.log(
+      `  injected faults outlasted the client retries: ${faultsHandled.starts} start(s) repeated, ${faultsHandled.writes} write(s) finished by the background job`,
+    );
+  // A wrong outcome or language must fail CI, not just show up in the log.
+  if (results.some((r) => !r.ok || !r.langOk)) process.exitCode = 1;
 }
 
 function replyMatchesLanguage(text: string, lang: string): boolean {

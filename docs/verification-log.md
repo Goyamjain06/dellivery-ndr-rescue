@@ -97,3 +97,24 @@ The strict gate first rejected some genuine yeses as well ("haan bhai, main wait
 - **Root cause:** Sunday is already left out of the bookable days, and the step that drops today in the evening then removed the first remaining day. The evals couldn't show it, because their clock always starts on a Monday.
 - **Fix:** that step now removes today by date, not by position.
 - **Verified:** unit tests for Sunday, a late Monday evening and Saturday, then on the live site.
+
+## 8. Evals: a random CI failure, and wrong outcomes that didn't fail CI
+
+- **Symptom:** a CI run crashed while starting a conversation and passed when repeated. In 30 local runs, one conversation failed because its write was still pending, yet that run exited successfully.
+- **Root cause:** the evals inject random 500s and lost responses, and now and then those use up all of the client's retries. In production the scheduler finishes such a write later, but the harness never ran that job. Separately, the harness only printed failures and never returned an error code.
+- **Fix:** a start that fails with `503 tms_unavailable` is repeated once, and pending writes are finished by the same background job as in production. Both are counted in the output. Any other error, wrong outcome or wrong language now fails the run.
+- **Verified:** repeated local runs, some with far more faults than CI uses, a deliberately wrong label (the run fails, as it should), and repeated CI runs on the same commit.
+
+## 9. Gemini rate limits
+
+- **Symptom:** testing in quick bursts got `429` from the free tier, and the agent asked the customer to rephrase straight away.
+- **Root cause:** the fallback made a single attempt.
+- **Fix:** one retry after a `429` or `503`. It waits for `Retry-After`, capped so that both calls fit within `LLM_TIMEOUT_MS`. The console timeline shows a single `LLM_RATE_LIMITED` event for the message.
+- **Verified:** unit tests for the wait, the cap, the single retry and the timeline event.
+
+## 10. `/healthz` looked empty, then showed only 28 shipments
+
+- **Symptom:** after a deploy `lastPoll` was `null` for about four minutes. Later it showed `seen: 28` instead of about 2,000.
+- **Root cause:** nothing was broken. The first scan reads all 41 pages at the TMS rate limit and only reported when finished. Later polls read just the newest page and replaced that report.
+- **Fix:** `/healthz` also shows `lastFullPoll` and, while a scan is running, `pollInProgress`.
+- **Verified:** unit test, then on the live site.

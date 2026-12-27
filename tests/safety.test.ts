@@ -78,6 +78,64 @@ describe("LLM fallback", () => {
   });
 });
 
+describe("LLM rate limits", () => {
+  const answer = () => new Response(JSON.stringify({ choices: [{ message: { content: '{"intents":["want_delivery"],"day":"tomorrow","slot":"evening"}' } }] }));
+  const busy = (status: number, retryAfter?: string) => new Response("busy", { status, headers: retryAfter ? { "retry-after": retryAfter } : {} });
+  const classifier = (replies: Response[], timeoutMs: number) => {
+    const at: number[] = [];
+    const llm = new LlmClassifier(
+      { baseUrl: "http://llm", apiKey: "x", model: "m", timeoutMs, priceInPerM: 0, priceOutPerM: 0 },
+      createLogger("silent"),
+      async () => {
+        at.push(Date.now());
+        return replies.shift()!;
+      },
+    );
+    return { llm, at };
+  };
+  const ask = (llm: LlmClassifier) => llm.classify("hmm", {}, { reasonCode: "CUSTOMER_NOT_REACHABLE" }, MONDAY);
+
+  it.each([429, 503])("retries once after a %i, waiting for Retry-After", async (status) => {
+    const { llm, at } = classifier([busy(status, "0.2"), answer()], 2000);
+    const { analysis, usage } = await ask(llm);
+    expect(at).toHaveLength(2);
+    expect(at[1]! - at[0]!).toBeGreaterThanOrEqual(190);
+    expect(analysis!.slot).toBe("evening");
+    expect(usage.rateLimited).toEqual({ status, retried: true, recovered: true });
+  });
+
+  it("caps a long Retry-After so the whole call stays within the timeout, and stops after one retry", async () => {
+    const { llm, at } = classifier([busy(429, "60"), busy(429, "60"), answer()], 1000);
+    const t0 = Date.now();
+    const { analysis, usage } = await ask(llm);
+    expect(Date.now() - t0).toBeLessThan(1000);
+    expect(at).toHaveLength(2);
+    expect(analysis).toBeNull();
+    expect(usage.rateLimited).toEqual({ status: 429, retried: true, recovered: false });
+  });
+
+  it("doesn't retry other errors", async () => {
+    const { llm, at } = classifier([busy(400), answer()], 1000);
+    expect((await ask(llm)).usage.rateLimited).toBeUndefined();
+    expect(at).toHaveLength(1);
+  });
+
+  it("logs one LLM_RATE_LIMITED event, then asks the customer to rephrase", async () => {
+    const { llm } = classifier([busy(429, "0"), busy(429, "0")], 1000);
+    const rt = await testRuntime({}, { llm });
+    const key = rt.mock!.createTenant("limited").api_key;
+    const awb = rt.mock!.tenant(key)!.ndrs[0]!.awb;
+    const c = (await rt.app.inject({ method: "POST", url: "/api/eval/conversations", payload: { awb, tms_api_key: key } })).json();
+    const r = (await rt.app.inject({ method: "POST", url: `/api/eval/conversations/${c.conversation_id}/messages`, payload: { text: "hmm" } })).json();
+    expect(r.messages[0].text).toMatch(/didn't quite get that/);
+    const { timeline } = (await rt.app.inject({ url: `/api/eval/conversations/${c.conversation_id}` })).json();
+    const limited = timeline.filter((e: { type: string }) => e.type === "LLM_RATE_LIMITED");
+    expect(limited).toHaveLength(1);
+    expect(limited[0].detail).toMatchObject({ status: 429, recovered: false });
+    await rt.close();
+  });
+});
+
 describe("templates", () => {
   it("no template, in any language, promises refunds, discounts or free delivery", () => {
     const promise =

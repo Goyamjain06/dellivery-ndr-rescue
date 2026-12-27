@@ -34,6 +34,10 @@ export class Ingestor {
   private polls = 0;
   private backfilled = false;
   lastPoll: PollReport | null = null;
+  /** The last pass over every open page. Most polls only read the newest page, so `lastPoll.seen` is small. */
+  lastFullPoll: PollReport | null = null;
+  /** The pass under way. After a restart the full scan takes a few minutes, at the TMS rate limit. */
+  current: PollReport | null = null;
 
   constructor(
     private deps: { repo: Repo; orchestrator: Orchestrator; config: Config; logger: Logger; bus: EventBus },
@@ -48,6 +52,7 @@ export class Ingestor {
     const firstPass = !this.backfilled;
     const mode: PollReport["mode"] = firstPass || this.polls % FULL_SCAN_EVERY === 0 ? "full" : "tail";
     const report: PollReport = { at: new Date().toISOString(), mode, pagesRead: 0, seen: 0, inserted: 0, contacted: 0 };
+    this.current = report;
     this.polls++;
     try {
       const first = await this.tms.listNdrPage("open", 1, PER_PAGE);
@@ -79,6 +84,8 @@ export class Ingestor {
       this.deps.logger.error({ err: report.error, seen: report.seen }, "ndr poll failed; will resume next cycle");
     } finally {
       this.lastPoll = report;
+      if (mode === "full" && !report.error) this.lastFullPoll = report;
+      this.current = null;
       this.running = false;
     }
     return report;

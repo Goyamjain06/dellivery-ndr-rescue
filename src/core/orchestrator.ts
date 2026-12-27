@@ -172,6 +172,7 @@ export class Orchestrator {
           now,
         );
         await repo.addLlmCall({ conversation_id: conv.id, ...usage });
+        if (usage.rateLimited) await this.timeline(conv.id, conv.tenant_id, conv.awb, "LLM_RATE_LIMITED", { ...usage.rateLimited });
         analysis = mergeAnalysis(analysis, conv.state.status === "awaiting_confirmation" ? ignoreDecisionsInQuestions(llm, text) : llm);
         await this.timeline(conv.id, conv.tenant_id, conv.awb, "LLM_CLASSIFIED", {
           ok: usage.ok,

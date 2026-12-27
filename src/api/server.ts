@@ -75,6 +75,8 @@ export async function buildApp(d: AppDeps): Promise<FastifyInstance> {
       evalHooks: d.config.EVAL_HOOKS_ENABLED,
       llm: Boolean(d.config.LLM_ENABLED && d.config.LLM_API_KEY),
       lastPoll: d.ingestor?.lastPoll ?? null,
+      lastFullPoll: d.ingestor?.lastFullPoll ?? null,
+      pollInProgress: d.ingestor?.current ?? null,
     };
   });
 

@@ -112,6 +112,7 @@ const TIMELINE_TEXT: Record<string, (d: Record<string, any>) => string> = {
   AGENT_TURN: (d) =>
     `Bot read: ${(d.intents ?? []).join(", ") || "nothing actionable"}${d.date ? ` · ${formatDay(d.date)}` : ""}${d.slot ? ` ${d.slot}` : ""}${d.pincode_status ? ` · pincode ${d.pincode_status.replace("_", " ")}` : ""}`,
   LLM_CLASSIFIED: (d) => `Asked the language model (masked): ${d.ok ? (d.intents ?? []).join(", ") : "no answer"}`,
+  LLM_RATE_LIMITED: (d) => `Language model busy (${d.status}): ${d.recovered ? "answered on the retry" : "no answer, so the bot carried on without it"}`,
   TMS_WRITE_ATTEMPT: (d) => `TMS update sent: ${d.action} (try ${d.attempt})`,
   TMS_WRITE_OK: (d) => `TMS updated: ${d.action}${d.verified_by_readback ? " (confirmed by reading it back)" : ""}`,
   TMS_WRITE_REJECTED: (d) => `TMS rejected ${d.action}: ${d.code}`,

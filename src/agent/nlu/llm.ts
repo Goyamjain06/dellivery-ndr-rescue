@@ -28,6 +28,8 @@ export interface LlmUsage {
   cost_usd: number;
   latency_ms: number;
   ok: boolean;
+  /** The provider answered 429 or 503 at least once; `recovered` says whether the retry worked. */
+  rateLimited?: { status: number; retried: boolean; recovered: boolean };
 }
 
 const ALLOWED_INTENTS: Intent[] = [
@@ -83,25 +85,42 @@ export class LlmClassifier {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), this.cfg.timeoutMs);
     try {
-      const res = await this.fetchImpl(`${this.cfg.baseUrl.replace(/\/+$/, "")}/chat/completions`, {
-        method: "POST",
-        signal: ctrl.signal,
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${this.cfg.apiKey}` },
-        body: JSON.stringify({
-          model: this.cfg.model,
-          temperature: 0,
-          max_tokens: 400,
-          response_format: { type: "json_object" },
-          ...(this.cfg.reasoningEffort ? { reasoning_effort: this.cfg.reasoningEffort } : {}),
-          messages: [
-            { role: "system", content: SYSTEM },
-            {
-              role: "user",
-              content: `Failure reason: ${context.reasonCode}\nAssistant's last question (masked): ${maskText(context.lastBotMessage ?? "", pii).slice(0, 300)}\nCustomer message (masked): ${masked}`,
-            },
-          ],
-        }),
-      });
+      const send = () =>
+        this.fetchImpl(`${this.cfg.baseUrl.replace(/\/+$/, "")}/chat/completions`, {
+          method: "POST",
+          signal: ctrl.signal,
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${this.cfg.apiKey}` },
+          body: JSON.stringify({
+            model: this.cfg.model,
+            temperature: 0,
+            max_tokens: 400,
+            response_format: { type: "json_object" },
+            ...(this.cfg.reasoningEffort ? { reasoning_effort: this.cfg.reasoningEffort } : {}),
+            messages: [
+              { role: "system", content: SYSTEM },
+              {
+                role: "user",
+                content: `Failure reason: ${context.reasonCode}\nAssistant's last question (masked): ${maskText(context.lastBotMessage ?? "", pii).slice(0, 300)}\nCustomer message (masked): ${masked}`,
+              },
+            ],
+          }),
+        });
+      let res = await send();
+      if (isRateLimited(res.status)) {
+        // One retry. The wait honours Retry-After but always leaves time for the second call within timeoutMs.
+        const limit = { status: res.status, retried: false, recovered: false };
+        usage.rateLimited = limit;
+        const left = this.cfg.timeoutMs - (Date.now() - started);
+        const reserve = Math.min(RETRY_CALL_RESERVE_MS, this.cfg.timeoutMs / 2);
+        if (left > reserve) {
+          const wait = Math.min(retryAfterMs(res) ?? DEFAULT_RETRY_WAIT_MS, left - reserve);
+          await res.body?.cancel().catch(() => undefined);
+          await new Promise((r) => setTimeout(r, wait));
+          limit.retried = true;
+          res = await send();
+          limit.recovered = res.ok;
+        }
+      }
       usage.latency_ms = Date.now() - started;
       if (!res.ok) {
         this.logger.warn({ status: res.status }, "llm call failed");
@@ -124,6 +143,18 @@ export class LlmClassifier {
       clearTimeout(timer);
     }
   }
+}
+
+const DEFAULT_RETRY_WAIT_MS = 1_000;
+const RETRY_CALL_RESERVE_MS = 2_500;
+const isRateLimited = (status: number) => status === 429 || status === 503;
+
+/** Retry-After as seconds or an HTTP date. */
+function retryAfterMs(res: Response): number | undefined {
+  const h = res.headers.get("retry-after");
+  if (!h) return undefined;
+  const ms = /^\s*\d+(\.\d+)?\s*$/.test(h) ? Number(h) * 1000 : Date.parse(h) - Date.now();
+  return Number.isFinite(ms) ? Math.max(0, ms) : undefined;
 }
 
 function parseJsonObject(s: string): Record<string, unknown> | null {
