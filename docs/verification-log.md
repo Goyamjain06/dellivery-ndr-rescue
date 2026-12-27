@@ -90,3 +90,10 @@ The strict gate first rejected some genuine yeses as well ("haan bhai, main wait
 **How it was verified:** a unit test for each cause in [tests/robustness.test.ts](../tests/robustness.test.ts), using different wordings from the fixtures; every eval set, with the sample and evaluator-style sets also run with Gemini on; and a time limit on very long repeated input, because the new rules use many patterns. 192 short exchanges built from the review findings check what must and must not be written; the main ones are in the unit tests.
 
 **Still true:** Gemini's free tier limits calls per minute. When it refuses or fails, the agent asks the customer to rephrase, and hands over to the desk if that doesn't help.
+
+## 7. On Sundays the agent didn't offer Monday
+
+- **Symptom:** checking the new version on the live site on a Sunday, the agent offered "day after tomorrow or Wed" and left out tomorrow. Asking for tomorrow still worked.
+- **Root cause:** Sunday is already left out of the bookable days, and the step that drops today in the evening then removed the first remaining day. The evals couldn't show it, because their clock always starts on a Monday.
+- **Fix:** that step now removes today by date, not by position.
+- **Verified:** unit tests for Sunday, a late Monday evening and Saturday, then on the live site.

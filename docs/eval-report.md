@@ -45,5 +45,5 @@ shipment needed three LLM calls the total stays under â‚¹1.5, far below Ritu's â
 
 ## Integrity under TMS failures
 
-- Write-backs confirmed: 224; 0 of them had their response lost and were confirmed by reading the shipment back.
+- Write-backs confirmed: 224; 1 of them had their response lost and were confirmed by reading the shipment back.
 - Double bookings: 0 (asserted per case: exactly one `REATTEMPT_SCHEDULED` event).

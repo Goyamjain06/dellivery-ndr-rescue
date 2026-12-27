@@ -329,6 +329,18 @@ describe("read-back", () => {
   });
 });
 
+describe("days offered", () => {
+  it.each([
+    ["Sunday evening", "2026-12-27T19:30:00+05:30", /\(tomorrow, day after tomorrow or Wed, 30 Dec\)/],
+    ["Sunday morning", "2026-12-27T10:00:00+05:30", /\(tomorrow, day after tomorrow or Wed, 30 Dec\)/],
+    ["Monday late evening", "2026-12-21T21:30:00+05:30", /\(tomorrow, day after tomorrow or Thu, 24 Dec\)/],
+    ["Saturday morning", "2026-12-26T10:00:00+05:30", /\(today, day after tomorrow or Tue, 29 Dec\)/],
+  ])("%s", (_name, at, options) => {
+    const r = converse({ ...ctxFor("CUSTOMER_NOT_REACHABLE"), now: new Date(at) }, ["ok"]);
+    expect(r.replies[0]![0]).toMatch(options);
+  });
+});
+
 describe("conversation flow", () => {
   it.each([
     ["can you share the rider's number?", "courier_contact", /1800-123-4567/],
@@ -390,7 +402,10 @@ describe("hostile input", () => {
 });
 
 describe("reply language", () => {
-  it("two Hindi postpositions make it Hinglish", () => expect(detectLanguage("rider ka number do na")).toBe("hinglish"));
+  it("two Hindi postpositions make it Hinglish", () => {
+    expect(detectLanguage("rider ka number do na")).toBe("hinglish");
+    expect(detectLanguage("kl shm")).toBe("hinglish");
+  });
 
   it("an address in Roman script doesn't switch a Hindi conversation to English", () => {
     expect(detectReplyLanguage("C-12, Gali No 4, Laxmi Nagar", "hi", true)).toBe("hi");

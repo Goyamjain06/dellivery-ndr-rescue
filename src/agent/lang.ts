@@ -15,7 +15,7 @@ const HINGLISH_STRONG = new Set(
     "dikkat pareshan chhod chodo samajh bata batao boliye bolo ke paas liye wala wali waala ruko ruk thoda jaldi " +
     "yaar aur koi kuch kuchh kabhi phir lekin magar arre arey pehle baje aana jana lena leni rehne rehna rehta rehti " +
     "karna karta karti karunga karungi krdo krna dunga dungi denge milega milunga milungi chalega aaya aayi hua hui " +
-    "chuka chuki rakhna pakka dobara zarurat zaroorat mangwaya bhejiye dijiyega wahi yahi idhar udhar unko usko isko likho likhiye likhna wale dedo"
+    "chuka chuki rakhna pakka dobara zarurat zaroorat mangwaya bhejiye dijiyega wahi yahi idhar udhar unko usko isko likho likhiye likhna wale dedo kl prso shm sbh subha dophar bje"
   ).split(/\s+/),
 );
 /** Hindi postpositions: one could be a typo, two in a message are Hinglish ("delivery boy ka number do na"). */

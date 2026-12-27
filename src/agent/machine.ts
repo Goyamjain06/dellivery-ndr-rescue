@@ -113,8 +113,8 @@ function vars(ctx: StepContext, extra: TemplateVars = {}): TemplateVars {
 }
 
 function bookableDates(now: Date): string[] {
-  // Drop today once every slot has started.
-  return validReattemptDates(now).filter((_, i) => i > 0 || slotStillOpenToday("evening", now));
+  // Drop today once every slot has started. On a Sunday, today isn't in the list to begin with.
+  return validReattemptDates(now).filter((d) => d !== istDate(now) || slotStillOpenToday("evening", now));
 }
 
 function optionsText(ctx: StepContext, lang: Lang) {

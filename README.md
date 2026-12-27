@@ -99,7 +99,7 @@ For UI work: `npm run dev` (API on :8080) plus `npm run dev:web` (Vite on :5173,
 ## Tests and eval
 
 ```bash
-npm test                    # 311 tests: rules, state machine, robustness, TMS client, write-back, PII, e2e hooks with a faulty TMS
+npm test                    # 315 tests: rules, state machine, robustness, TMS client, write-back, PII, e2e hooks with a faulty TMS
 npm run eval                # 300 sample conversations → docs/eval-report.md
 npm run eval -- --set hard  # 73 adversarial conversations
 npm run eval -- --set hidden  # 80 evaluator-style conversations
