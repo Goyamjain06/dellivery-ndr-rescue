@@ -1,0 +1,13 @@
+# Render's free plan sleeps after 15 idle minutes; a cold start can take ~1 minute.
+# Set the repository variable DEPLOY_URL (Settings -> Variables) to keep the demo warm.
+name: keepalive
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+jobs:
+  ping:
+    if: ${{ vars.DEPLOY_URL != '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - run: curl -fsS --max-time 90 "${{ vars.DEPLOY_URL }}/healthz"

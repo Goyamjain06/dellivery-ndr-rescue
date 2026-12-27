@@ -1,0 +1,39 @@
+# Render Blueprint: one web service (Docker) + one free Postgres.
+# Dashboard -> New -> Blueprint -> pick this repo. Fill the "sync: false" values when asked.
+services:
+  - type: web
+    name: dellivery-ndr-rescue
+    runtime: docker
+    plan: free
+    region: singapore
+    healthCheckPath: /healthz
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: ndr-rescue-db
+          property: connectionString
+      - key: TMS_BASE_URL
+        value: https://d2fx6o52qv8n2b.cloudfront.net
+      - key: TMS_API_KEY
+        sync: false
+      - key: EVAL_HOOKS_ENABLED
+        value: "1"
+      - key: LLM_API_KEY
+        sync: false
+      - key: LLM_BASE_URL
+        value: https://generativelanguage.googleapis.com/v1beta/openai
+      - key: LLM_MODEL
+        value: gemini-3.5-flash-lite
+      - key: CONSOLE_TOKEN
+        sync: false
+      - key: OPS_CONTACT
+        value: 1800-123-4567
+      - key: REMINDER_AFTER_MIN
+        value: "30"
+      - key: HANDOFF_AFTER_REMINDER_MIN
+        value: "60"
+
+databases:
+  - name: ndr-rescue-db
+    plan: free
+    region: singapore
