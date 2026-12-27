@@ -71,7 +71,7 @@ ops console   ◄── SSE ────  │                     │
 - **Nothing is written without a yes.** Each outcome is read back in the customer's language. Corrections during the read-back ("make it afternoon", "sorry, 411021") update it.
 - **Exactly-once writes.** `dlv:{tenant}:{ndr}:{action}:{payload-hash}` is sent as `Idempotency-Key` on every retry. If retries run out, we read the shipment back before deciding. Probing showed the TMS accepts a second booking under a new key, so we refuse it locally.
 
-More detail: [docs/architecture.md](docs/architecture.md).
+More detail: [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Run locally
 
@@ -96,7 +96,7 @@ For UI work: `npm run dev` (API on :8080) plus `npm run dev:web` (Vite on :5173,
 ## Tests and eval
 
 ```bash
-npm test                    # 105 tests: rules, state machine, TMS client, write-back, PII, e2e hooks with a faulty TMS
+npm test                    # 109 tests: rules, state machine, TMS client, write-back, PII, e2e hooks with a faulty TMS
 npm run eval                # 300 sample conversations → docs/eval-report.md
 npm run eval -- --set hard  # 73 adversarial conversations
 npm run eval -- --llm       # same, with the LLM fallback enabled (needs LLM_API_KEY)
@@ -107,8 +107,8 @@ npm run smoke:live -- --url https://<deployment>   # 7 flows against the REAL TM
 ## Deploy (Render, free)
 
 1. Push this repo to GitHub.
-2. Render → **New → Blueprint** → pick the repo. `render.yaml` creates the web service (Docker) and a free Postgres.
-3. Fill the prompted values: `TMS_API_KEY` (create one as above), `LLM_API_KEY` (free key from Google AI Studio, optional), `CONSOLE_TOKEN` (leave empty for an open demo console).
+2. Render → **New → Blueprint** → pick the repo. `render.yaml` creates the web service (Docker). The database is external, because Render's free Postgres expires after 30 days.
+3. Fill the prompted values: `DATABASE_URL` (a hosted Postgres such as Neon; the pooled connection string with `sslmode=require` works), `TMS_API_KEY` (create one as above), `LLM_API_KEY` (free key from Google AI Studio, optional), `CONSOLE_TOKEN` (leave empty for an open demo console).
 4. Optional: set the repo variable `DEPLOY_URL` so `.github/workflows/keepalive.yml` keeps the free instance awake.
 
 Any Docker host works: `docker build -t ndr-rescue . && docker run -p 8080:8080 --env-file .env ndr-rescue`.
@@ -129,7 +129,7 @@ src/
 web/src/      ops console + customer chat (React)
 eval/         eval harness
 fixtures/     pilot pack data + adversarial conversations
-docs/         discovery, architecture, TMS contract, eval reports, walkthrough prep
+docs/         discovery, TMS contract, eval reports, walkthrough prep
 ```
 
 ## Known limits
