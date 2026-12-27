@@ -61,12 +61,12 @@ key = dlv:{tenant}:{ndr_id}:{action}:{sha256(canonical payload)[:16]}
 
 ## Safety by construction
 
-| Requirement                            | Mechanism                                                                                                                                                   |
-| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| PII never reaches third-party AI       | Rules first (0 LLM calls on 373 eval conversations). `maskText` before any LLM call. `redactForLog` on every log line. API keys are redacted                |
-| No refunds, discounts or free delivery | Customers only see reviewed templates (`templates.ts`). A test scans every template in every language for promise phrasing                                  |
-| STOP                                   | Decided by rules only. Confirmed once, the opt-out is stored locally, then the TMS opt-out is called. Nothing is sent afterwards, by the bot or by an agent |
-| Abuse                                  | A polite close with the desk number, no write-back, and no reply to further abuse                                                                           |
+| Requirement                            | Mechanism                                                                                                                                                                                                                                                                                |
+| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| PII never reaches third-party AI       | Rules first (the 453 eval conversations pass without any LLM call). `maskText` before any LLM call. `redactForLog` on every log line. API keys are redacted                                                                                                                              |
+| No refunds, discounts or free delivery | Customers only see reviewed templates (`templates.ts`). A test scans every template in every language for promise phrasing                                                                                                                                                               |
+| STOP                                   | Decided by rules first, and the LLM can never overrule it. If the rules find nothing in a message, the LLM fallback may still recognise an opt-out. Confirmed once, the opt-out is stored locally, then the TMS opt-out is called. Nothing is sent afterwards, by the bot or by an agent |
+| Abuse                                  | A polite close with the desk number, no write-back, and no reply to further abuse                                                                                                                                                                                                        |
 
 ## Data model
 

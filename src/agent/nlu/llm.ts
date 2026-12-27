@@ -52,13 +52,14 @@ const ALLOWED_INTENTS: Intent[] = [
 const SYSTEM = `You classify ONE customer chat message for an Indian courier's failed-delivery assistant.
 Messages may be English, Hindi (Devanagari), Hinglish (Roman Hindi) or Tamil. Personal data is masked as <PHONE>, <PINCODE>, <ADDRESS_PART>, <NAME>, <NUM>.
 Return ONLY a JSON object with these keys:
-"intents": array, any of ["reschedule","want_delivery","refuse","not_ordered","prepaid","cash_issue","affirm","deny","human","offtopic","abuse","discount","stop","address","thanks","greeting"]
+"intents": array, any of ["reschedule","want_delivery","refuse","not_ordered","prepaid","cash_issue","affirm","deny","human","offtopic","abuse","discount","stop","address","thanks","greeting","excuse"]
   reschedule = gives a day or time for delivery; want_delivery = still wants the parcel; refuse = doesn't want it / return it; not_ordered = says they never ordered it;
-  prepaid = wants to pay online/UPI/card; cash_issue = had no cash; affirm = yes/correct; deny = no/incorrect; human = wants a person;
-  offtopic = unrelated to the delivery; abuse = insults or hostile; discount = asks for discount/refund/freebie; stop = asks to stop all messages;
-  address = talks about their address.
+  prepaid = wants to pay online/UPI/card; cash_issue = had no cash; affirm = yes/correct; deny = no/incorrect; human = explicitly asks to talk to a person or support agent (wanting the courier to call before coming is want_delivery, not human);
+  offtopic = unrelated to the delivery; abuse = insults or hostile; discount = asks for discount/refund/freebie; stop = explicitly asks to stop all messages;
+  address = talks about their address; excuse = only explains or apologises for the missed delivery (busy, asleep, phone off, travelling).
 "day": one of "today","tomorrow","day_after_tomorrow","monday","tuesday","wednesday","thursday","friday","saturday","sunday", or null
 "slot": one of "morning","afternoon","evening", or null (night counts as evening)
+"human", "stop" and "abuse" end the chat, so use them only when the message clearly says so. An apology, a reason or small talk is never "human".
 Use only what the message says. Do not guess a day or slot that isn't stated.`;
 
 const DAY_INDEX: Record<string, number> = { sunday: 0, monday: 1, tuesday: 2, wednesday: 3, thursday: 4, friday: 5, saturday: 6 };
@@ -140,6 +141,8 @@ export function toAnalysis(json: Record<string, unknown>, now: Date): Partial<An
   for (const i of Array.isArray(json.intents) ? json.intents : []) {
     if (ALLOWED_INTENTS.includes(i as Intent)) intents.add(i as Intent);
   }
+  // An excuse is not a request for a person or an opt-out; those end the chat, so the milder reading wins.
+  if (Array.isArray(json.intents) && json.intents.includes("excuse")) for (const i of ["human", "stop", "abuse"] as const) intents.delete(i);
   const out: Partial<Analysis> = { intents, source: "llm" };
   const today = istDate(now);
   const day = typeof json.day === "string" ? json.day.toLowerCase() : null;
@@ -153,6 +156,16 @@ export function toAnalysis(json: Record<string, unknown>, now: Date): Partial<An
   // The LLM never supplies address fields; addresses are parsed locally only.
   intents.delete("address");
   return out;
+}
+
+/**
+ * While a read-back waits for a yes, a question ("does he carry a card machine?") is not a decision,
+ * so the LLM's reading of it can't switch the outcome. The agent asks again instead.
+ */
+export function ignoreDecisionsInQuestions(llm: Partial<Analysis> | null, text: string): Partial<Analysis> | null {
+  if (!llm || !/\?\s*$/.test(text)) return llm;
+  const intents = new Set([...(llm.intents ?? [])].filter((i) => !(["prepaid", "refuse", "not_ordered", "affirm"] as Intent[]).includes(i)));
+  return { ...llm, intents };
 }
 
 /** Merge an LLM classification into the rules analysis (rules win on anything they found). */

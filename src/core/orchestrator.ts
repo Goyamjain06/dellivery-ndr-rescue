@@ -10,7 +10,7 @@ import { EventBus, KeyedMutex } from "./events.js";
 import { phoneFingerprint } from "./pii.js";
 import { systemClock, type Clock } from "./time.js";
 import { WritebackExecutor, type WriteContext } from "./writeback.js";
-import { detectLanguage, initialLanguage, type Lang } from "../agent/lang.js";
+import { detectLanguage, detectReplyLanguage, initialLanguage, type Lang } from "../agent/lang.js";
 import {
   afterWrite,
   initialState,
@@ -26,7 +26,7 @@ import {
   type StepResult,
 } from "../agent/machine.js";
 import { analyze, isActionable, type Analysis } from "../agent/nlu/rules.js";
-import { mergeAnalysis, type LlmClassifier } from "../agent/nlu/llm.js";
+import { ignoreDecisionsInQuestions, mergeAnalysis, type LlmClassifier } from "../agent/nlu/llm.js";
 import type { ConversationRow, MessageRow, Repo, Tenant } from "../db/repo.js";
 import type { TmsClient, TmsClientRegistry } from "../tms/client.js";
 import type { NdrEvent } from "../tms/types.js";
@@ -172,7 +172,7 @@ export class Orchestrator {
           now,
         );
         await repo.addLlmCall({ conversation_id: conv.id, ...usage });
-        analysis = mergeAnalysis(analysis, llm);
+        analysis = mergeAnalysis(analysis, conv.state.status === "awaiting_confirmation" ? ignoreDecisionsInQuestions(llm, text) : llm);
         await this.timeline(conv.id, conv.tenant_id, conv.awb, "LLM_CLASSIFIED", {
           ok: usage.ok,
           intents: [...analysis.intents],
@@ -181,9 +181,8 @@ export class Orchestrator {
       }
       if (analysis.pincode) analysis.pincodeStatus = await this.checkPincode(tms, analysis.pincode);
 
-      const detected = detectLanguage(text);
       const brand = await this.brandConfig(conv.brand);
-      const lang: Lang = brandLanguage(brand, detected ?? (conv.state.lang as Lang));
+      const lang: Lang = brandLanguage(brand, detectReplyLanguage(text, conv.state.lang as Lang, conv.state.status !== "awaiting_reply"));
 
       // A human owns the chat: record, don't reply. STOP is still honoured.
       if (conv.mode === "human" && !analysis.intents.has("stop")) {

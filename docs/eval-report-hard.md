@@ -39,7 +39,7 @@ requests and silence.
 | **Cost per rescued shipment** | **₹0.59** |
 | RTO cost avoided (₹175 × rescued) | ₹7525 |
 
-Rules handle every sample conversation, so the LLM is never called on this set. On real traffic the LLM only sees the
+This run uses the rules only; the LLM fallback is switched off. On real traffic the LLM only sees the
 messages the rules can't classify, masked; at flash-lite prices that is about ₹0.03 per call, so even if every rescued
 shipment needed three LLM calls the total stays under ₹1.5, far below Ritu's ₹10 line.
 

@@ -16,4 +16,5 @@ jobs:
       - run: npm test
       - run: npm run eval
       - run: npm run eval -- --set hard
+      - run: npm run eval -- --set hidden
       - run: npm run build

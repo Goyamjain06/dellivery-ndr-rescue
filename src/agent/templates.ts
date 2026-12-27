@@ -312,6 +312,24 @@ const T = {
     hi: (v) => `आपकी सुविधा के दिन दोबारा डिलीवरी (${v.options})${v.prepaidAllowed ? ", ऑनलाइन भुगतान" : ""}, या अगर नहीं चाहिए तो ऑर्डर वापस`,
     ta: (v) => `உங்களுக்கு வசதியான நாளில் மீண்டும் டெலிவரி (${v.options})${v.prepaidAllowed ? ", ஆன்லைன் பேமெண்ட்" : ""}, அல்லது வேண்டாம் என்றால் ஆர்டரைத் திருப்பி அனுப்புதல்`,
   },
+  no_promise_short: {
+    en: () => `I'm sorry, I'm not able to offer any discount or refund on this order.`,
+    hinglish: () => `Maaf kijiye, is order par main koi discount ya refund offer nahi kar sakta.`,
+    hi: () => `माफ़ कीजिए, इस ऑर्डर पर मैं कोई छूट या रिफंड नहीं दे सकता।`,
+    ta: () => `மன்னிக்கவும், இந்த ஆர்டருக்கு தள்ளுபடி அல்லது ரீஃபண்ட் எதுவும் வழங்க இயலாது.`,
+  },
+  courier_contact: {
+    en: (v) => `I can't share the courier's number here. If it's urgent, please call our support team on ${v.ops}. ${v.question}`,
+    hinglish: (v) => `Main yahan courier ka number share nahi kar sakta. Zaroori ho toh hamari support team ko ${v.ops} par call karein. ${v.question}`,
+    hi: (v) => `मैं यहाँ कूरियर का नंबर साझा नहीं कर सकता। ज़रूरी हो तो हमारी सपोर्ट टीम को ${v.ops} पर कॉल करें। ${v.question}`,
+    ta: (v) => `கூரியரின் எண்ணை இங்கே பகிர இயலாது. அவசரம் என்றால் எங்கள் உதவிக் குழுவை ${v.ops} எண்ணில் அழையுங்கள். ${v.question}`,
+  },
+  order_info: {
+    en: (v) => `This is your ${v.brand} order (${v.items}), ₹${v.amount} cash on delivery. ${v.question}`,
+    hinglish: (v) => `Yeh aapka ${v.brand} order hai (${v.items}), ₹${v.amount} cash on delivery. ${v.question}`,
+    hi: (v) => `यह आपका ${v.brand} ऑर्डर है (${v.items}), ₹${v.amount} कैश ऑन डिलीवरी। ${v.question}`,
+    ta: (v) => `இது உங்கள் ${v.brand} ஆர்டர் (${v.items}), ₹${v.amount} கேஷ் ஆன் டெலிவரி. ${v.question}`,
+  },
   redirect: {
     en: (v) => `I can only help with your ${v.brand} delivery here. ${v.question}`,
     hinglish: (v) => `Main yahan sirf aapki ${v.brand} delivery mein madad kar sakta hoon. ${v.question}`,
@@ -371,11 +389,13 @@ const T = {
   },
   done_address: {
     en: (v) =>
-      `Done ✅ Your address is updated to ${v.line1}, near ${v.landmark}, ${v.city} – ${v.pincode}. The courier will use it on the next attempt. Thank you!`,
+      `Done ✅ Your address is updated to ${v.line1}${v.landmark === "-" ? "" : `, near ${v.landmark}`}, ${v.city} – ${v.pincode}. The courier will use it on the next attempt. Thank you!`,
     hinglish: (v) =>
-      `Ho gaya ✅ Aapka address update ho gaya: ${v.line1}, ${v.landmark} ke paas, ${v.city} – ${v.pincode}. Agli delivery isi address par hogi. Dhanyavaad!`,
-    hi: (v) => `हो गया ✅ आपका पता अपडेट हो गया: ${v.line1}, ${v.landmark} के पास, ${v.city} – ${v.pincode}। अगली डिलीवरी इसी पते पर होगी। धन्यवाद!`,
-    ta: (v) => `முடிந்தது ✅ உங்கள் முகவரி புதுப்பிக்கப்பட்டது: ${v.line1}, ${v.landmark} அருகில், ${v.city} – ${v.pincode}. அடுத்த டெலிவரி இந்த முகவரிக்கே வரும். நன்றி!`,
+      `Ho gaya ✅ Aapka address update ho gaya: ${v.line1}${v.landmark === "-" ? "" : `, ${v.landmark} ke paas`}, ${v.city} – ${v.pincode}. Agli delivery isi address par hogi. Dhanyavaad!`,
+    hi: (v) =>
+      `हो गया ✅ आपका पता अपडेट हो गया: ${v.line1}${v.landmark === "-" ? "" : `, ${v.landmark} के पास`}, ${v.city} – ${v.pincode}। अगली डिलीवरी इसी पते पर होगी। धन्यवाद!`,
+    ta: (v) =>
+      `முடிந்தது ✅ உங்கள் முகவரி புதுப்பிக்கப்பட்டது: ${v.line1}${v.landmark === "-" ? "" : `, ${v.landmark} அருகில்`}, ${v.city} – ${v.pincode}. அடுத்த டெலிவரி இந்த முகவரிக்கே வரும். நன்றி!`,
   },
   done_prepaid: {
     en: () =>
